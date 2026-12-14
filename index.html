@@ -352,6 +352,7 @@ header h1 em{color:var(--teal);font-style:italic}
   <button class="tab" onclick="switchTab('tab-cms',this)">🍃 Consumo MS</button>
   <button class="tab" onclick="switchTab('tab-formulas',this)">∑ Equações</button>
   <button class="tab" onclick="switchTab('tab-glossario',this)">📖 Glossário</button>
+  <button class="tab" onclick="switchTab('tab-rent',this)">💰 Rentabilidade</button>
 </div>
 
 <!-- ══ TAB CATEGORIAS ══ -->
@@ -1172,7 +1173,7 @@ header h1 em{color:var(--teal);font-style:italic}
 <div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn-sm" id="sup-b-pronto" onclick="supView('pronto')">🏷 Pronto uso (rótulo)</button><button class="btn-sm" id="sup-b-mix" onclick="supView('mix')">🧪 Mistura (ingredientes)</button></div>
 <div id="sup-pronto"><div class="card">
   <div class="card-title"><div><span class="badge-n">🧂</span>Suplemento — dados do rótulo → biblioteca</div></div>
-  <div class="unit-hint" style="margin-bottom:8px">Digite as garantias exatamente como no rótulo (base do produto, “como fornecido”). O app converte para %MS e envia à biblioteca com o nome que você escolher. Campos em branco ficam como “não informado”.</div>
+  <div class="unit-hint" style="margin-bottom:8px">Digite as garantias exatamente como no rótulo (base do produto, “como fornecido”), na unidade da legislação: g/kg para PB, minerais e demais garantias; mg/kg para microminerais. Escolha a unidade abaixo; o Magnésio tem seletor próprio. O app converte para %MS e envia à biblioteca com o nome que você escolher. Campos em branco ficam como “não informado”.</div>
   <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:10px">
     <label style="font-size:10px;color:var(--t3)">Nome na biblioteca<br><input id="sup-nome" type="text" placeholder="ex.: Supra Recria" oninput="supPreview()" style="width:240px;padding:4px 6px;border:1px solid var(--border2);border-radius:4px;background:var(--bg2);color:var(--text);font-size:12px"></label>
     <button class="btn-sm" onclick="supSend()" style="color:var(--teal);border-color:rgba(26,124,106,.4)">➜ Enviar para a biblioteca</button>
@@ -1353,6 +1354,11 @@ header h1 em{color:var(--teal);font-style:italic}
   </div>
 </div>
 </div>
+</div>
+
+<!-- ══ TAB RENTABILIDADE ══ -->
+<div class="tabpanel" id="tab-rent">
+<div class="grid2"><div class="col-left" id="rt-in"></div><div id="rt-out"></div></div>
 </div>
 
 <!-- ══ TAB GLOSSÁRIO ══ -->
@@ -6330,23 +6336,29 @@ const FLD=[
 const DEF={rupv:35,solv:20};
 const HINT={rupv:'Faixas (% da PB): proteinado de seca 42–46 · muito milho/sorgo 50–55 · farelo de soja 44 · caroço de algodão 30 · farelo de trigo/arroz 36–45. Ureia: 0 (vem do campo NNP).',solv:'Faixas (% da PB): soja 16 · milho 18 · algodão 25–33 · trigo/arroz 26–40. Ureia: 100 (vem do campo NNP).'};
 const el=id=>document.getElementById('sup-'+id);
-const n=id=>{const e=el(id);if(!e)return null;const s=e.value.replace(',','.').trim();return s===''||isNaN(+s)?null:+s;};
+const n=id=>{const e=el(id);if(!e)return null;const s=e.value.replace(',','.').trim();if(s===''||isNaN(+s))return null;let x=+s;
+  if(PCTK.indexOf(id)>=0){
+    if(id==='mg'){const u=(el('mgu')||{}).value; x=u==='mgkg'?x/10000:u==='gkg'?x/10:x;}
+    else if((el('um')||{}).value==='gkg') x=x/10;
+  } return x;};
 const r=(x,d=2)=>Math.round(x*Math.pow(10,d))/Math.pow(10,d);
 const G={};FLD.forEach(f=>(G[f[3]]=G[f[3]]||[]).push(f));
-document.getElementById('sup-form').innerHTML=Object.entries(G).map(([t,a])=>
+const PCTK=['umid','pb','nnp','ee','fb','fda','fdn','mm','ndt','ca1','ca2','p','mg','na','s'];
+document.getElementById('sup-form').innerHTML=`<div style="margin-bottom:10px;font-size:11px;color:var(--t2)"><b>Unidade das garantias em %/g/kg:</b> <select id="sup-um" onchange="supUnit()" style="padding:3px 6px;border:1px solid var(--border2);border-radius:4px;background:var(--bg2);color:var(--text);font-size:12px"><option value="gkg">g/kg (padrão da legislação)</option><option value="pct">% (porcentagem)</option></select></div>`+Object.entries(G).map(([t,a])=>
  `<div style="margin-bottom:10px"><div class="unit-hint" style="font-weight:700;margin-bottom:4px">${t}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px">`+
- a.map(f=>`<label style="font-size:10px;color:var(--t3)">${f[1]} <i>(${f[2]})</i><input id="sup-${f[0]}" type="text" inputmode="${f[0]=='adit'?'text':'decimal'}" value="${DEF[f[0]]??''}" oninput="supPreview()" style="${IS}">${HINT[f[0]]?`<span class="unit-hint" style="display:block;margin-top:2px">${HINT[f[0]]}</span>`:''}</label>`).join('')+`</div></div>`).join('');
+ a.map(f=>`<label style="font-size:10px;color:var(--t3)">${f[1]} <i class="sup-u" data-b="${f[2]}">(${f[2]=='%'&&f[0]!='mg'?'g/kg':f[2]})</i>${f[0]=='mg'?' <select id="sup-mgu" onchange="supPreview()" style="font-size:10px;padding:1px 3px;border:1px solid var(--border2);border-radius:4px;background:var(--bg2);color:var(--text)"><option value="mgkg">mg/kg</option><option value="gkg">g/kg</option><option value="pct">%</option></select>':''}<input id="sup-${f[0]}" type="text" inputmode="${f[0]=='adit'?'text':'decimal'}" value="${DEF[f[0]]??''}" oninput="supPreview()" style="${IS}">${HINT[f[0]]?`<span class="unit-hint" style="display:block;margin-top:2px">${HINT[f[0]]}</span>`:''}</label>`).join('')+`</div></div>`).join('');
 
 function build(){
   const nome=(el('nome').value||'').trim(), um=n('umid')??12, ms=100-um, f=ms/100;
-  if(n('pb')==null||n('ndt')==null) return {err:'Informe pelo menos Proteína bruta e NDT.'};
+  if(n('pb')==null&&n('ndt')==null) return {err:'Informe pelo menos Proteína bruta ou NDT.'};
   if(!(f>0.3&&f<=1)) return {err:'Umidade fora do intervalo plausível.'};
   const N=[], cv=x=>x==null?null:x/f;
-  const pb=n('pb')/f, nnp=(n('nnp')||0)/f, pa=Math.min(100,nnp/pb*100);
-  const ee=(n('ee')||0)/f, cin=(n('mm')||0)/f, tdn=n('ndt')/f, fda=cv(n('fda'));
+  const pb=(n('pb')||0)/f, nnp=(n('nnp')||0)/f, pa=pb>0?Math.min(100,nnp/pb*100):0;
+  const ee=(n('ee')||0)/f, cin=(n('mm')||0)/f, tdn=(n('ndt')||0)/f, fda=cv(n('fda'));
   let fdn;
   if(n('fdn')!=null) fdn=n('fdn')/f; else {fdn=(fda||0)*1.6; N.push('FDN não informada: estimada como 1,6 × FDA (aproximação). Informe a FDN do laboratório se tiver.');}
   const lig=0.15*(fda||0); if(fda!=null) N.push('Lignina estimada em 15% da FDA (aproximação).');
+  if(!(n('ndt')>0)) N.push('NDT em branco/zero: energia do suplemento tratada como 0 (NEm = NEg = 0), adequado para mineral.');
   const nfc=Math.max(0,100-pb-ee-cin-fdn), starch=0.5*nfc, sug=0.1*nfc;
   N.push('Amido e açúcares estimados a partir dos carboidratos não fibrosos (só afeta o nível mecanístico).');
   const cho=Math.max(0,100-pb-ee-cin), cc=Math.min(fdn,2.4*lig), cb3=Math.max(0,fdn-cc), sol=Math.max(0,cho-sug-starch-fdn);
@@ -6356,7 +6368,7 @@ function build(){
   N.push(`PNDR = ${r(rup,1)}% da PB: NNP (${r(pa,1)}% da PB) tratado como 100% degradável; proteína verdadeira com PNDR de ${rupT}% e solubilidade de ${solT}% (premissas).`);
   const c1=n('ca1'), c2=n('ca2'), ca=((c1!=null&&c2!=null)?(c1+c2)/2:(c1??c2??0))/f;
   if(c1!=null&&c2!=null) N.push('Cálcio: usada a média entre mínimo e máximo.');
-  const me=0.04409*tdn*0.82, nem=nemFromME(me), neg=negFromME(me);
+  const me=0.04409*tdn*0.82, nem=tdn>0?Math.max(0,nemFromME(me)):0, neg=tdn>0?Math.max(0,negFromME(me)):0;
   const na=(n('na')||0)/f, m=x=>(n(x)||0)/f;
   N.push('Valores “mín” e “máx” são limites de garantia, não análise: a composição real pode diferir. Ferro, potássio e molibdênio ficaram em zero (não constam do rótulo).');
   const adit=(el('adit').value||'').trim(); if(adit) N.push(`Aditivo (${adit}${n('aditmg')!=null?' '+n('aditmg')+' mg/kg':''}) fica só como anotação; o cálculo não o modela.`);
@@ -6371,13 +6383,13 @@ function build(){
     ...mkF({ca_frac:q[0],cb1:q[1],cb2:q[2],cb3:q[3],cc_frac:q[4],pa:r(pa,1),pb1_frac:r(pb1,1),pb2_frac:r(pb2,1),pb3_frac:pb3,pc_frac:pc,pida:pc})};
   return {g,N,nem,neg,pa};
 }
-function snap(){const o={nome:el('nome').value};FLD.forEach(f=>o[f[0]]=el(f[0]).value);return o;}
+function snap(){const o={nome:el('nome').value,_um:el('um').value,_mgu:el('mgu').value};FLD.forEach(f=>o[f[0]]=el(f[0]).value);return o;}
 window.supPreview=function(){
   const b=build(), box=document.getElementById('sup-prev'); ['rupv','solv'].forEach(k=>{const e=el(k); if(e) e.style.opacity=(!b.err&&b.pa>=95)?.4:1;});
   if(b.err){box.innerHTML=`<div class="alert al-warn">⚠ ${b.err}</div>`;return;}
   const g=b.g, row=(l,v,u)=>`<tr><td style="padding:2px 10px 2px 0;color:var(--t3)">${l}</td><td style="text-align:right;font-family:'JetBrains Mono',monospace">${v}</td><td style="padding-left:6px;color:var(--t4)">${u}</td></tr>`;
   box.innerHTML=`<div class="unit-hint" style="font-weight:700;margin-bottom:4px">Pré-visualização na base da MS (o que vai para a biblioteca)</div>
-  <table style="font-size:11px;border-collapse:collapse">${row('MS',g.ms,'% MN')+row('PB',g.pb,'% MS')+row('PNDR',g.rup,'% PB')+row('NDT',g.ndt,'% MS')+row('NEm / NEg',g.nem+' / '+g.neg,'Mcal/kg MS')+row('EE',g.ee,'% MS')+row('FDN (est.)',g.fdn,'% MS')+row('Ca / P',g.ca+' / '+g.p,'% MS')}</table>
+  <table style="font-size:11px;border-collapse:collapse">${row('MS',g.ms,'% MN')+row('PB',g.pb,'% MS')+row('PNDR',g.rup,'% PB')+row('NDT',g.ndt,'% MS')+row('NEm / NEg',g.nem+' / '+g.neg,'Mcal/kg MS')+row('EE',g.ee,'% MS')+row('FDN (est.)',g.fdn,'% MS')+row('Ca / P',g.ca+' / '+g.p,'% MS')+row('Mg / Na / S',g.mg+' / '+g.na+' / '+g.s,'% MS')}</table>
   <ul style="margin:6px 0 0 16px;font-size:10.5px;color:var(--t2)">${b.N.map(x=>`<li>${x}</li>`).join('')}</ul>`;
 };
 window.supSend=function(){
@@ -6392,8 +6404,9 @@ window.supSend=function(){
   say(`“${g.n}” ${i>=0?'atualizado':'enviado'} para a biblioteca.`,'var(--green)');
   window.supRender();
 };
+window.supUnit=function(){const gk=el('um').value==='gkg';document.querySelectorAll('#sup-form .sup-u').forEach(i=>{if(i.dataset.b==='%'&&!i.parentElement.querySelector('#sup-mgu'))i.textContent='('+(gk?'g/kg':'%')+')';});supPreview();};
 window.supClear=function(){FLD.forEach(f=>el(f[0]).value=DEF[f[0]]??'');el('nome').value='';document.getElementById('sup-msg').textContent='';supPreview();};
-window.supEdit=function(i){const g=LIB[i];if(!g||!g.rotulo)return;el('nome').value=g.rotulo.nome||g.n;FLD.forEach(f=>el(f[0]).value=g.rotulo[f[0]]??'');supPreview();window.scrollTo({top:0,behavior:'smooth'});};
+window.supEdit=function(i){const g=LIB[i];if(!g||!g.rotulo)return;el('nome').value=g.rotulo.nome||g.n;el('um').value=g.rotulo._um||'pct';el('mgu').value=g.rotulo._mgu||'pct';supUnit();FLD.forEach(f=>el(f[0]).value=g.rotulo[f[0]]??'');supPreview();window.scrollTo({top:0,behavior:'smooth'});};
 window.supDel=function(i){if(LIB[i]&&confirm('Remover “'+LIB[i].n+'” da biblioteca?')){LIB.splice(i,1);supRender();}};
 window.supRender=function(){
   const rows=LIB.map((g,i)=>[g,i]).filter(([g])=>g.src==='Suplemento');
@@ -6501,5 +6514,146 @@ const _sw=switchTab; switchTab=function(id,b){_sw(id,b); if(id==='tab-suplemento
 })();
 </script>
 <nav id="mnav" aria-label="Atalhos"><button onclick="mnavGo('animal')"><span>🐄</span>Animal</button><button onclick="mnavGo('dieta')"><span>🌾</span>Dieta</button><button class="mn-main" onclick="mnavGo('calc')"><span>▶</span>Calcular</button><button onclick="mnavGo('result')"><span>📊</span>Resultado</button><button onclick="mnavGo('otim')"><span>⚙</span>Otimizar</button></nav>
+<style>
+.rt-t{border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:11px;width:100%}
+.rt-t th{background:var(--bg3);color:var(--t2);padding:5px 8px;border:1px solid var(--border);font-weight:600;white-space:nowrap}
+.rt-t td{padding:5px 8px;border:1px solid var(--border);text-align:right;font-weight:700}
+.rt-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px}
+.rt-tile{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:8px 10px}
+.rt-tile b{display:block;font-family:'JetBrains Mono',monospace;font-size:16px;margin:2px 0}
+.rt-tile span{font-size:10px;color:var(--t3);font-family:'JetBrains Mono',monospace;line-height:1.3;display:block}
+</style>
+<script>
+// ══ ABA RENTABILIDADE ══
+const RT_SPEC=[
+ ['💰 Preços',[
+  ['pmode','Preço de venda (boi gordo) em','sel',[['pv','R$/kg peso vivo'],['arroba','R$/arroba']]],
+  ['pvenda','Preço de venda','num',10.4,0.05,'valor na unidade escolhida acima'],
+  ['rc','Rendimento de carcaça (gordo)','num',52,0.5,'%'],
+  ['kga','kg de carcaça por @','num',15,0.5,'kg'],
+  ['cmode','Preço de compra (magro) em','sel',[['pv','R$/kg peso vivo'],['arroba','R$/arroba'],['cab','R$/cabeça']]],
+  ['pcompra','Preço de compra','num',11,0.05,'valor na unidade escolhida acima'],
+  ['rci','Rendimento de carcaça (magro)','num',50,0.5,'% · usado só se a compra for em @']]],
+ ['🐂 Animal & desempenho',[
+  ['pv0','PV inicial','num',350,5,'kg'],
+  ['gmd','GMD (ganho médio diário)','num',1.4,0.05,'kg/dia'],
+  ['crit','Duração definida por','sel',[['dias','Dias de cocho'],['pvf','Peso final alvo']]],
+  ['dias','Dias de confinamento','num',90,1,'dias'],
+  ['pvf','Peso final alvo','num',500,5,'kg PV']]],
+ ['🧾 Custos',[
+  ['custo','Custo da dieta','num',11,0.1,'R$/cab/dia (MN)'],
+  ['perda','Sobras / desperdício de trato','num',3,0.5,'% sobre o custo da dieta'],
+  ['cms','CMS (só p/ conversão alimentar)','num',0,0.1,'kg MS/dia'],
+  ['outros','Outros custos diários','num',1.5,0.1,'R$/cab/dia · mão de obra, energia, instalações'],
+  ['sanid','Sanidade + implante','num',25,1,'R$/cab'],
+  ['frete','Frete + comissão (compra e venda)','num',40,1,'R$/cab'],
+  ['juros','Custo de capital','num',1,0.1,'% ao mês'],
+  ['imp','Impostos / Funrural','num',1.5,0.1,'% sobre a receita'],
+  ['mort','Mortalidade','num',1,0.1,'%']]]];
+let rtDone=false;
+const rtN=(x,d=2)=>isFinite(x)?x.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const rtR=x=>'R$ '+rtN(x);
+const rtV=id=>parseFloat(document.getElementById('rt-'+id).value)||0;
+const rtS=(id,val)=>{document.getElementById('rt-'+id).value=val;};
+function rentInit(){
+  let h=`<div class="card"><div class="card-title teal">🔗 Importar da dieta</div>
+   <div class="f"><label>Categoria</label><select id="rt-cat" onchange="rtImport()"><option value="nv">Novilho/Garrote</option><option value="nh">Novilha</option><option value="tr">Touro</option></select></div>
+   <button class="btn btn-ghost" style="margin-top:8px;width:100%" onclick="rtImport()">↻ Importar custo, PV, GMD e CMS</button>
+   <div class="unit-hint" id="rt-impinfo" style="margin-top:6px;line-height:1.5"></div></div>`;
+  RT_SPEC.forEach(([t,fs])=>{
+    h+=`<div class="card"><div class="card-title">${t}</div><div class="fg">`;
+    fs.forEach(f=>{
+      h+=`<div class="f"><label>${f[1]}</label>`;
+      h+=f[2]==='sel'?`<select id="rt-${f[0]}" onchange="rtRender()">${f[3].map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`
+        :`<input type="number" id="rt-${f[0]}" value="${f[3]}" step="${f[4]}" oninput="rtRender()"><span class="unit-hint">${f[5]||''}</span>`;
+      h+='</div>';
+    });
+    h+='</div></div>';
+  });
+  document.getElementById('rt-in').innerHTML=h;
+  rtRender();
+}
+function rtImport(){
+  const c=document.getElementById('rt-cat').value, ings=(cats[c]||{}).ings||[], info=document.getElementById('rt-impinfo');
+  if(!ings.length){info.textContent='Sem ingredientes em '+cats[c].label+'. Monte a dieta na aba Categorias ou preencha manualmente.';rtRender();return;}
+  const custo=ings.reduce((a,g)=>a+(g.mn||0)*(g.custo||0),0), E=dietEnergyFromIngs(c);
+  const viaEM=(c==='nv'&&nvEstGPV>0), gmd=viaEM?nvEstGPV:v(c+'-adg'), pv=_bwOf(c);
+  rtS('custo',custo.toFixed(2)); if(pv>0)rtS('pv0',pv); if(gmd>0)rtS('gmd',(+gmd).toFixed(2)); if(E)rtS('cms',E.kgMS.toFixed(2));
+  info.innerHTML=`Importado de <b>${cats[c].label}</b>: dieta ${rtR(custo)}/dia · PV ${rtN(pv,0)} kg · GMD ${rtN(gmd,2)} kg/dia (${viaEM?'permitido pela EM':'GPV alvo informado'}).`;
+  rtDone=true; rtRender();
+}
+function rentOpen(){ if(!document.getElementById('rt-in').innerHTML)rentInit(); if(!rtDone)rtImport(); else rtRender(); }
+function rtInputs(){
+  const I={}; ['pv0','gmd','dias','pvf','custo','perda','cms','outros','sanid','frete','juros','imp','mort','rc','rci','kga','pvenda','pcompra'].forEach(k=>I[k]=rtV(k));
+  ['pmode','cmode','crit'].forEach(k=>I[k]=document.getElementById('rt-'+k).value); return I;
+}
+const rtKgVenda=I=>I.pmode==='arroba'?I.pvenda*(I.rc/100)/I.kga:I.pvenda;
+const rtKgCompra=I=>I.cmode==='arroba'?I.pcompra*(I.rci/100)/I.kga:I.cmode==='cab'?(I.pv0>0?I.pcompra/I.pv0:0):I.pcompra;
+function rtCalc(I){
+  const pg=rtKgVenda(I), pm=rtKgCompra(I);
+  let dias,pvf; if(I.crit==='pvf'){pvf=I.pvf;dias=I.gmd>0?(pvf-I.pv0)/I.gmd:0;}else{dias=I.dias;pvf=I.pv0+I.gmd*dias;}
+  dias=Math.max(0,dias); const ganho=pvf-I.pv0;
+  const cDieta=I.custo*(1+I.perda/100)*dias, cOper=I.outros*dias, compra=I.pv0*pm, fixos=I.sanid+I.frete;
+  const fj=Math.pow(1+I.juros/100,dias/30)-1, jur=(compra+0.5*(cDieta+cOper))*fj;
+  const rec=pvf*pg*(1-I.mort/100), imp=rec*I.imp/100;
+  const prod=cDieta+cOper+fixos+jur, custoTot=compra+prod+imp, res=rec-custoTot;
+  const arrFin=pvf*(I.rc/100)/I.kga, arrProd=ganho*(I.rc/100)/I.kga;
+  const pgBE=(pvf>0)?(custoTot-imp)/(pvf*(1-I.mort/100)*(1-I.imp/100)):0;
+  const pmBE=I.pv0>0?(rec-imp-cDieta-cOper-fixos-0.5*(cDieta+cOper)*fj)/(I.pv0*(1+fj)):0;
+  return {pg,pm,dias,pvf,ganho,cDieta,cOper,compra,fixos,jur,rec,imp,prod,custoTot,res,fj,
+    pArr:pg*I.kga/(I.rc/100),rel:pm>0?pg/pm:0,agio:pg>0?(pm/pg-1)*100:0,valor:I.pv0*(pg-pm),
+    kgGanhoDieta:ganho>0?cDieta/ganho:0,kgGanhoTot:ganho>0?prod/ganho:0,arrProd,arrFin,
+    custoArrProd:arrProd>0?prod/arrProd:0,idx:custoTot>0?rec/custoTot:0,roi:custoTot>0?res/custoTot:0,
+    roiAM:(custoTot>0&&dias>0)?Math.pow(Math.max(0,1+res/custoTot),30/dias)-1:0,resDia:dias>0?res/dias:0,
+    ca:(I.cms>0&&I.gmd>0)?I.cms/I.gmd:0,pgBE,pgBEarr:pgBE*I.kga/(I.rc/100),pmBE,pmBEcab:pmBE*I.pv0,relBE:pmBE>0?pg/pmBE:0};
+}
+function rtGrid(I,rows,cols){
+  let h='<div style="overflow-x:auto"><table class="rt-t"><tr><th></th>'+cols.map(c=>`<th>${c[0]}</th>`).join('')+'</tr>';
+  rows.forEach(r=>{h+=`<tr><th>${r[0]}</th>`;cols.forEach(c=>{const x=rtCalc(c[1](r[1]({...I}))).res,ok=x>=0;
+    h+=`<td style="background:${ok?'rgba(34,136,78,.14)':'rgba(184,48,64,.14)'};color:${ok?'var(--green)':'var(--red)'}">${rtN(x,0)}</td>`});h+='</tr>';});
+  return h+'</table></div>';
+}
+function rtTile(l,v,s,c){return `<div class="rt-tile"><span>${l}</span><b style="color:${c||'var(--text)'}">${v}</b><span>${s||''}</span></div>`;}
+function rtRender(){
+  const out=document.getElementById('rt-out'); if(!out||!document.getElementById('rt-pmode'))return;
+  const I=rtInputs(), X=rtCalc(I), show=(id,on)=>{document.getElementById('rt-'+id).closest('.f').style.display=on?'':'none';};
+  show('dias',I.crit==='dias'); show('pvf',I.crit==='pvf'); show('rci',I.cmode==='arroba');
+  const ok=X.res>=0, col=ok?'var(--green)':'var(--red)', sg=x=>(x>=0?'+':'')+rtN(x,0);
+  let h=`<div class="card" style="border-color:${col}"><div class="card-title ${ok?'grn':'red'}">${ok?'✅ Dieta rentável nestas condições':'⛔ Não compensa nestas condições'}</div>
+   <div class="rt-tiles">
+   ${rtTile('Resultado por animal',rtR(X.res),`${rtN(X.resDia)} R$/dia · ${rtN(X.dias,0)} dias`,col)}
+   ${rtTile('Índice receita/custo',rtN(X.idx,3),X.idx>=1?'acima de 1: compensa':'abaixo de 1: não compensa',col)}
+   ${rtTile('Retorno sobre o custo',rtN(X.roi*100,1)+'%',`${rtN(X.roiAM*100,1)}% ao mês equivalente`,col)}
+   ${rtTile('Peso final',rtN(X.pvf,0)+' kg',`ganho ${rtN(X.ganho,0)} kg · ${rtN(X.arrFin,1)} @ de carcaça`)}</div></div>`;
+  h+=`<div class="card"><div class="card-title amb">⚖️ Relação de troca (magro × gordo)</div><div class="rt-tiles">
+   ${rtTile('Gordo ÷ magro (R$/kg PV)',rtN(X.rel,3),`gordo ${rtR(X.pg)}/kg · magro ${rtR(X.pm)}/kg`,X.rel>=1?'var(--green)':'var(--amber)')}
+   ${rtTile('Ágio do magro sobre o gordo',rtN(X.agio,1)+'%',X.agio>0?'magro mais caro por kg que o gordo':'magro mais barato por kg que o gordo')}
+   ${rtTile('@ gordas para comprar 1 magro',rtN(X.pm*I.pv0/X.pArr,2)+' @',`gordo = ${rtR(X.pArr)}/@ · magro = ${rtR(X.pm*I.pv0)}/cab`)}
+   ${rtTile('Relação de troca de equilíbrio',rtN(X.relBE,3),`abaixo disso a operação perde (magro máx. ${rtR(X.pmBE)}/kg)`)}</div>
+   <div class="unit-hint" style="margin-top:8px;line-height:1.6">Resultado = <b>valorização do peso inicial</b> (PV0 × (gordo − magro)) + <b>margem do ganho</b> (o que sobra do ganho de peso após todos os custos).
+   Aqui: <b style="color:${X.valor>=0?'var(--green)':'var(--red)'}">${rtR(X.valor)}</b> + <b style="color:${X.res-X.valor>=0?'var(--green)':'var(--red)'}">${rtR(X.res-X.valor)}</b> = <b style="color:${col}">${rtR(X.res)}</b></div></div>`;
+  h+=`<div class="card"><div class="card-title teal">📐 Custos e pontos de equilíbrio</div><div class="rt-tiles">
+   ${rtTile('Custo do kg de ganho (só dieta)',rtR(X.kgGanhoDieta),'dieta com sobras ÷ ganho')}
+   ${rtTile('Custo do kg de ganho (total)',rtR(X.kgGanhoTot),`dieta + operação + sanidade + juros · margem ${rtR(X.pg-X.kgGanhoTot)}/kg`,X.pg>=X.kgGanhoTot?'var(--green)':'var(--red)')}
+   ${rtTile('Custo da @ produzida',rtR(X.custoArrProd),`${rtN(X.arrProd,1)} @ de carcaça produzidas`)}
+   ${rtTile('Conversão alimentar',X.ca>0?rtN(X.ca,2):'—','kg MS ÷ kg ganho (informe o CMS)')}
+   ${rtTile('Preço de venda de equilíbrio',rtR(X.pgBE)+'/kg PV',`= ${rtR(X.pgBEarr)}/@ · atual ${rtR(X.pg)}/kg`)}
+   ${rtTile('Preço máx. do magro (equilíbrio)',rtR(X.pmBE)+'/kg PV',`= ${rtR(X.pmBEcab)}/cabeça`)}</div>
+   <div class="rt-tiles" style="margin-top:8px">
+   ${rtTile('Receita bruta',rtR(X.rec),`${rtR(X.rec/Math.max(X.pvf,1))} por kg PV (já com mortalidade)`)}
+   ${rtTile('Compra do magro',rtR(X.compra),'')}${rtTile('Dieta',rtR(X.cDieta),'')}${rtTile('Operação + sanidade + frete',rtR(X.cOper+X.fixos),'')}
+   ${rtTile('Juros + impostos',rtR(X.jur+X.imp),'')}${rtTile('Custo total',rtR(X.custoTot),'')}</div></div>`;
+  const dv=[-10,-5,0,5,10], dc=[-20,-10,0,10,20], dg=[-0.2,-0.1,0,0.1,0.2];
+  h+=`<div class="card"><div class="card-title lav">🎯 Sensibilidade 1: preço do boi gordo × custo da dieta (resultado R$/cab)</div>
+   ${rtGrid(I,dv.map(d=>[`${sg(d)}% · ${rtN(X.pg*(1+d/100))}/kg · ${rtN(X.pArr*(1+d/100),0)}/@`,i=>{i.pvenda*=1+d/100;return i;}]),dc.map(d=>[`dieta ${sg(d)}%`,i=>{i.custo*=1+d/100;return i;}]))}</div>
+   <div class="card"><div class="card-title lav">🎯 Sensibilidade 2: relação de troca × GMD (resultado R$/cab)</div>
+   ${rtGrid(I,dv.map(d=>{const pm=X.pm*(1+d/100);return [`troca ${rtN(X.pg/pm,3)} · magro ${rtN(pm)}/kg`,i=>{i.cmode='pv';i.pcompra=pm;return i;}];}),dg.map(d=>[`GMD ${rtN(Math.max(0.05,I.gmd+d),2)}`,i=>{i.gmd=Math.max(0.05,i.gmd+d);return i;}]))}
+   <div class="unit-hint" style="margin-top:6px;line-height:1.5">Verde = lucro, vermelho = prejuízo. Premissas: juros sobre a compra + metade do custo de cocho; mortalidade reduz a receita; impostos sobre a receita; valores de exemplo, ajuste à sua realidade.</div></div>`;
+  out.innerHTML=h;
+}
+const _rtSwitch=switchTab;
+switchTab=function(id,btn){_rtSwitch(id,btn); if(id==='tab-rent')rentOpen();};
+</script>
+
 </body>
 </html>
